@@ -5,6 +5,7 @@ Uso:
   python faxina_win.py              abre o app interativo
   python faxina_win.py --simular    abre o app sem apagar nada de verdade
   python faxina_win.py --relatorio  só imprime um relatório (não apaga nada)
+  python faxina_win.py --versao     mostra a versão
 
 Regras de segurança:
   - nada é apagado sem uma confirmação sua na tela;
@@ -52,6 +53,7 @@ WINTEMP = os.path.join(WINDIR, "Temp")
 DRIVE = os.path.splitdrive(WINDIR)[0] + os.sep if WINDOWS else "/"
 HISTORY = os.path.join(LOCAL, "FaxinaWin", "historico.log")
 SIMULATE = "--simular" in sys.argv
+VERSION = "1.0.0"
 DAY = 86400
 
 # ───────────────────────────── aparência ─────────────────────────────
@@ -1499,7 +1501,7 @@ def home():
     pos = 0
     while True:
         lines = ["", *("  " + gradient(l) for l in LOGO),
-                 "  " + paint("limpeza e otimização do seu PC", GRAY) + (paint("   MODO SIMULAÇÃO", YELLOW, True) if SIMULATE else ""), ""]
+                 "  " + paint("limpeza e otimização do seu PC   v" + VERSION, GRAY) + (paint("   MODO SIMULAÇÃO", YELLOW, True) if SIMULATE else ""), ""]
         lines += panel()
         body = []
         for i, (name, desc, _) in enumerate(MENU):
@@ -1538,6 +1540,8 @@ def main():
     prepare_console()
     if "-h" in sys.argv or "--help" in sys.argv:
         return print(__doc__)
+    if "--versao" in sys.argv:
+        return print("Faxina Win " + VERSION)
     if "--relatorio" in sys.argv:
         return report()
     if not (sys.stdin.isatty() and sys.stdout.isatty()):

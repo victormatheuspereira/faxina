@@ -1,0 +1,120 @@
+# A cada atualização dos programas na main: testa no Mac e no Windows, gera os arquivos e publica uma versão nova.
+name: Release
+
+on:
+  push:
+    branches: [main]
+    paths: ["mac/**", "windows/**"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  versao:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    outputs:
+      numero: ${{ steps.versao.outputs.numero }}
+      commit: ${{ steps.versao.outputs.commit }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: main
+          fetch-depth: 0
+      - name: Escolher o número da versão
+        id: versao
+        run: |
+          numero=$(python3 ferramentas/versao.py --proxima)
+          if ! git diff --quiet; then
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git commit -am "Versão $numero"
+            git push origin HEAD:main
+          fi
+          echo "numero=$numero" >> "$GITHUB_OUTPUT"
+          echo "commit=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+
+  mac:
+    needs: versao
+    runs-on: macos-latest
+    timeout-minutes: 10
+    env:
+      NUMERO: ${{ needs.versao.outputs.numero }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ needs.versao.outputs.commit }}
+      - run: python3 tests/test_mac.py
+      - run: python3 mac/faxina.py --relatorio
+      - name: Gerar o zip
+        run: |
+          pasta="Faxina-Mac-$NUMERO"
+          cp -R mac "$pasta"
+          rm -rf "$pasta/__pycache__"
+          zip -r "$pasta.zip" "$pasta"
+          "./$pasta/Abrir no Mac.command" --versao | grep -F "$NUMERO"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: mac
+          path: Faxina-Mac-*.zip
+          if-no-files-found: error
+
+  windows:
+    needs: versao
+    runs-on: windows-latest
+    timeout-minutes: 15
+    env:
+      NUMERO: ${{ needs.versao.outputs.numero }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ needs.versao.outputs.commit }}
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - run: pip install pyinstaller pywinpty
+      - name: Testes com pastas fictícias
+        run: python tests/test_windows.py
+      - name: Testes com a Lixeira e o Registro reais
+        run: python tests/test_windows.py --real
+      - run: python windows/faxina_win.py --relatorio
+      - name: Gerar o .exe
+        run: pyinstaller --onefile --console --name "FaxinaWin-$env:NUMERO" windows/faxina_win.py
+      - name: Testar o .exe em um terminal
+        run: python tests/smoke_windows.py "dist\FaxinaWin-$env:NUMERO.exe"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: windows
+          path: dist/FaxinaWin-*.exe
+          if-no-files-found: error
+
+  publicar:
+    needs: [versao, mac, windows]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      NUMERO: ${{ needs.versao.outputs.numero }}
+      COMMIT: ${{ needs.versao.outputs.commit }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ needs.versao.outputs.commit }}
+          fetch-depth: 0
+      - uses: actions/download-artifact@v8
+        with:
+          path: arquivos
+          merge-multiple: true
+      - name: Publicar a versão
+        run: |
+          python3 ferramentas/notas.py "$NUMERO" "$GITHUB_REPOSITORY" "$COMMIT" > notas.md
+          gh release create "v$NUMERO" arquivos/* --target "$COMMIT" --title "Faxina $NUMERO" --notes-file notas.md --latest

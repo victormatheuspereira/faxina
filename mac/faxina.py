@@ -5,6 +5,7 @@ Uso:
   python3 faxina.py              abre o app interativo
   python3 faxina.py --simular    abre o app sem apagar nada de verdade
   python3 faxina.py --relatorio  só imprime um relatório (não apaga nada)
+  python3 faxina.py --versao     mostra a versão
 
 Regras de segurança:
   - nada é apagado sem uma confirmação sua na tela;
@@ -36,6 +37,7 @@ TRASH = os.path.join(HOME, ".Trash")
 HISTORY = os.path.join(LIB, "Logs", "FaxinaMac.log")
 TEMP = os.path.join(HOME, "tmp") if FAKE_HOME else os.path.realpath(os.environ.get("TMPDIR") or "/tmp")
 SIMULATE = "--simular" in sys.argv
+VERSION = "1.0.0"
 DAY = 86400
 ROOT = os.path.join(HOME, "raiz") if FAKE_HOME else ""  # nos testes, o "/" também é fictício
 APPS = ROOT + "/Applications"
@@ -1394,7 +1396,7 @@ def home():
     pos = 0
     while True:
         lines = ["", *("  " + gradient(l) for l in LOGO),
-                 "  " + paint("limpeza e otimização do seu Mac", GRAY) + (paint("   MODO SIMULAÇÃO", YELLOW, True) if SIMULATE else ""), ""]
+                 "  " + paint("limpeza e otimização do seu Mac   v" + VERSION, GRAY) + (paint("   MODO SIMULAÇÃO", YELLOW, True) if SIMULATE else ""), ""]
         lines += panel()
         body = []
         for i, (name, desc, _) in enumerate(MENU):
@@ -1433,6 +1435,8 @@ def main():
         sys.exit("Este programa é só para macOS.")
     if "-h" in sys.argv or "--help" in sys.argv:
         return print(__doc__)
+    if "--versao" in sys.argv:
+        return print("Faxina Mac " + VERSION)
     if "--relatorio" in sys.argv:
         return report()
     if not (sys.stdin.isatty() and sys.stdout.isatty()):
