@@ -1,5 +1,5 @@
 # A cada atualização dos programas na main: testa no Windows, gera os arquivos e publica uma versão nova.
-# O teste no Mac roda junto, mas não segura o release, porque a fila de Macs do GitHub às vezes demora muito.
+# O teste no Mac fica em mac.yml: ele não segura o release, porque a fila de Macs do GitHub às vezes demora muito.
 name: Release
 
 on:
@@ -10,6 +10,10 @@ on:
 
 permissions:
   contents: read
+
+concurrency:
+  group: release
+  cancel-in-progress: false
 
 jobs:
   versao:
@@ -37,17 +41,6 @@ jobs:
           fi
           echo "numero=$numero" >> "$GITHUB_OUTPUT"
           echo "commit=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
-
-  mac:
-    needs: versao
-    runs-on: macos-latest
-    timeout-minutes: 10
-    steps:
-      - uses: actions/checkout@v7
-        with:
-          ref: ${{ needs.versao.outputs.commit }}
-      - run: python3 tests/test_mac.py
-      - run: python3 mac/faxina.py --relatorio
 
   windows:
     needs: versao

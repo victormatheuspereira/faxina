@@ -1,0 +1,20 @@
+# Testa a versão Mac a cada atualização.
+name: Mac
+
+on:
+  push:
+    branches: [main]
+    paths: ["mac/**", "tests/test_mac.py"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  testar:
+    runs-on: macos-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - run: python3 tests/test_mac.py
+      - run: python3 mac/faxina.py --relatorio
