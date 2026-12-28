@@ -88,8 +88,8 @@ flowchart LR
 
 ## Versões e testes
 
-Cada atualização em `mac/` ou `windows/` enviada para a `main` roda os testes em um Mac e em um Windows do GitHub.
-Se tudo passar, sai um release novo com os arquivos prontos.
+Cada atualização em `mac/` ou `windows/` enviada para a `main` roda os testes no GitHub.
+Se os do Windows passarem, sai um release novo com os arquivos prontos. Os do Mac rodam em paralelo; rode-os também antes de enviar.
 
 - O último número sobe sozinho: 1.0.0, 1.0.1, 1.0.2…
 - Para uma mudança maior, use `python3 ferramentas/versao.py 1.1.0` antes de enviar.

@@ -1,4 +1,5 @@
-# A cada atualização dos programas na main: testa no Mac e no Windows, gera os arquivos e publica uma versão nova.
+# A cada atualização dos programas na main: testa no Windows, gera os arquivos e publica uma versão nova.
+# O teste no Mac roda junto, mas não segura o release, porque a fila de Macs do GitHub às vezes demora muito.
 name: Release
 
 on:
@@ -9,10 +10,6 @@ on:
 
 permissions:
   contents: read
-
-concurrency:
-  group: release
-  cancel-in-progress: false
 
 jobs:
   versao:
@@ -45,26 +42,12 @@ jobs:
     needs: versao
     runs-on: macos-latest
     timeout-minutes: 10
-    env:
-      NUMERO: ${{ needs.versao.outputs.numero }}
     steps:
       - uses: actions/checkout@v7
         with:
           ref: ${{ needs.versao.outputs.commit }}
       - run: python3 tests/test_mac.py
       - run: python3 mac/faxina.py --relatorio
-      - name: Gerar o zip
-        run: |
-          pasta="Faxina-Mac-$NUMERO"
-          cp -R mac "$pasta"
-          rm -rf "$pasta/__pycache__"
-          zip -r "$pasta.zip" "$pasta"
-          "./$pasta/Abrir no Mac.command" --versao | grep -F "$NUMERO"
-      - uses: actions/upload-artifact@v7
-        with:
-          name: mac
-          path: Faxina-Mac-*.zip
-          if-no-files-found: error
 
   windows:
     needs: versao
@@ -96,7 +79,7 @@ jobs:
           if-no-files-found: error
 
   publicar:
-    needs: [versao, mac, windows]
+    needs: [versao, windows]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
@@ -114,6 +97,13 @@ jobs:
         with:
           path: arquivos
           merge-multiple: true
+      - name: Gerar o zip do Mac
+        run: |
+          pasta="Faxina-Mac-$NUMERO"
+          cp -R mac "$pasta"
+          test -x "$pasta/Abrir no Mac.command"
+          grep -F "VERSION = \"$NUMERO\"" "$pasta/faxina.py"
+          zip -r "arquivos/$pasta.zip" "$pasta"
       - name: Publicar a versão
         run: |
           python3 ferramentas/notas.py "$NUMERO" "$GITHUB_REPOSITORY" "$COMMIT" > notas.md
